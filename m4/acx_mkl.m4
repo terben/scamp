@@ -98,7 +98,6 @@ fi
 
 if test x$flagosx = xyes; then
 dnl MacOSX (INTEL compiler only)
-dnl MacOSX
   if test x$flag64 = xyes; then
 dnl INTEL compiler uses Intel64 architecture
     if test x$2 = xyes; then
