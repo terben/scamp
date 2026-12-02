@@ -279,6 +279,53 @@ Absenden prüfen:
    `b4409f7`, Rest von `4e1dcb5`, `-Wall`-Arbeiten,
    PS1-/Magnitudenfehler-Korrekturen aus report.md Abschnitt 1), `test_synthetic01`.
 
+## Nacharbeit an der PR (falls Upstream Änderungen wünscht)
+
+Der Worktree `scamp-install_pr` darf nach dem Öffnen der PR gelöscht werden
+(`git worktree remove ../scamp-install_pr` aus dem `master`-Checkout; nach `rm -rf` stattdessen
+`git worktree prune`). **Der Branch `install_pr` muss bleiben**, lokal und vor allem auf `origin`:
+`git push origin --delete install_pr` würde PR #44 schließen.
+
+1. Worktree wieder anlegen:
+   ```
+   cd /vol/lensgpu/ssd/terben/projects/scamp
+   git fetch origin upstream
+   git worktree add ../scamp-install_pr install_pr
+   # falls der lokale Branch fehlt:
+   # git worktree add ../scamp-install_pr -b install_pr origin/install_pr
+   cd ../scamp-install_pr
+   git status                                  # sauber, Stand = origin/install_pr
+   ```
+2. Ändern und committen (Message auf Englisch, mit `Co-Authored-By`-Zeile). Bevorzugt neue Commits
+   oben drauf; Upstream hat zuletzt squash-gemergt, die Einzelcommits sind also nicht entscheidend.
+   Soll stattdessen ein bestehender Commit korrigiert werden: `git commit --fixup=<commit>` und
+   `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash upstream/master`.
+3. Testen: `sh autogen.sh && ./configure && make -j && make check` (5/5 erwartet, ohne
+   `test_synthetic01`/`test_propmotion01`).
+4. Pushen (**nur nach Freigabe**); die PR aktualisiert sich automatisch:
+   ```
+   git push origin install_pr                       # nur neue Commits
+   git push --force-with-lease origin install_pr    # nach Rebase/Fixup
+   ```
+5. Falls Upstream inzwischen weiter ist und einen Rebase verlangt (Konflikte):
+   ```
+   git fetch upstream
+   git rebase upstream/master
+   # Konflikte lösen, testen, dann force-with-lease pushen (s. o.)
+   ```
+6. Antwort auf Review-Kommentare über die Weboberfläche oder `gh pr comment 44 -R astromatic/scamp`;
+   Stand prüfen mit `gh pr view 44 -R astromatic/scamp --comments` und `gh pr checks 44 -R astromatic/scamp`.
+7. Die Änderung nach `master` übernehmen:
+   ```
+   cd /vol/lensgpu/ssd/terben/projects/scamp
+   git cherry-pick -x <neuer-commit>
+   git diff master origin/install_pr -- configure.ac m4 Makefile.am INSTALL doc src/chealpix.c
+   # erwartet: nur das auf master entfernte spread_bits() in chealpix.c
+   ```
+   Danach diese Datei und `report.md` (Abschnitt 12) fortschreiben, committen und pushen.
+8. Nach der Upstream-Entscheidung über #44: `git fetch upstream && git merge upstream/master` auf
+   `master`; danach kann der Branch `install_pr` (lokal und auf `origin`) gelöscht werden.
+
 ## Bekannte Punkte für die Upstream-Diskussion
 
 - `doc/src/conf.py`: Upstream setzt die Version von Hand (2.15.0), `AC_INIT` sagt 2.15.1dev; unser Commit liest
