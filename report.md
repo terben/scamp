@@ -548,3 +548,61 @@ Mit dem Referenzkatalog auf Epoche 2016 sinkt der WCS-Fehler mit beiden Optionen
 | beide, ohne Clipping vor dem dritten Schritt (Gegenprobe) | 1,49 mas/yr | schlägt fehl |
 
 Alle Ergebnisse stammen aus synthetischen Daten. Eine Prüfung mit echten Mehrepochen-Daten (z. B. Gaia über VizieR) steht aus.
+
+## 12. Upstream-PR #44: Installation unter Linux und macOS (Branch `install_pr`)
+
+Die Build-System-Arbeiten aus den Abschnitten 1–6 sind als Pull Request an Upstream gegangen:
+**https://github.com/astromatic/scamp/pull/44** („Refine the build system for Linux and macOS“, geöffnet
+am 02.12.2026). Notizen, Entscheidungen und der PR-Text liegen in `upstream_PRs/install/`
+(`CLAUDE_pr.md`, `PR.md`).
+
+### Inhalt
+
+- 17 Commits auf `upstream/master` (`8347530`), Head `7f3be6e`; 14 Dateien: `configure.ac`, `m4/`,
+  `Makefile.am`, `INSTALL`, `doc/src/` (`conf.py`, `Installing.rst`, `conf.py.in` entfernt),
+  `tests/Makefile.am` (`libfits.a`), Shebang von `tests/test_integration01.py`.
+- Einzige Quellcode-Änderung: der BMI2-Build-Fix in `src/chealpix.c` (`spread_bits64()` wurde mit
+  `__BMI2__` nicht definiert; betrifft RHEL 10 und `-march=native`). Mit BMI2 sind alle Pixelfunktionen
+  bitgleich zum Build ohne BMI2.
+- Nicht enthalten: Code-/Warnungs-/Testkorrekturen (Abschnitte 7, 9, 10), Eigenbewegungen (Abschnitt 11),
+  `test_synthetic01`/`test_propmotion01`, dieser Bericht.
+
+### Tests
+
+| Wo | Ergebnis |
+|---|---|
+| Ubuntu 22.04 (gcc, icx; OpenBLAS, ATLAS, MKL dynamisch/statisch) | `make check` bestanden |
+| macOS 26.6.2, Apple Silicon, Apple clang 21, Homebrew | 5/5 |
+| Container: Debian 12/13, Ubuntu 24.04/26.04, Fedora 44/45, AlmaLinux 9/10, openSUSE Tumbleweed, Arch | alle configure-Varianten 5/5 |
+| `-march=native` / `-march=x86-64-v3` (Debian 13, Fedora 45, Arch) | 5/5 |
+| Fork-CI „Fedora build“ #46850885107 auf `7f3be6e` | success |
+
+### Übernahme nach `master`
+
+`master` enthielt die Build-Commits bereits (mit anderen Hashes). Übernommen wurden nur die fehlenden
+Änderungen:
+
+| Commit auf `master` | Herkunft |
+|---|---|
+| `1f69fdd` Fix the build of chealpix.c with BMI2 instructions enabled | Cherry-Pick von `25696cb` |
+| `9c0db9e` Remove a duplicate comment line in acx_mkl.m4 | entspricht der Korrektur in `1c027cd` |
+| `3b9de89` Update the installation instructions for Linux and macOS | Cherry-Pick von `7f3be6e` |
+
+Danach sind Build-Dateien und Doku auf `master` identisch mit der PR; einzige Ausnahme ist das auf
+`master` entfernte, ungenutzte `spread_bits()` in `chealpix.c` (`2cffbb1`). `chealpix.c` übersetzt auf
+`master` auch mit `-mbmi2` und `-march=x86-64-v3` (dort zwei `-Wunused`-Warnungen im BMI2-Zweig, für die
+spätere Code-PR). Frischer Klon von `3b9de89`, Ubuntu 22.04, gcc 11.4: 0 Warnungen, `make check` 7/7
+(inkl. `test_synthetic01`, `test_propmotion01`).
+
+Upstream-`master` (`8347530`, „Fix issue with Harvard mirror“) ist noch nicht in `master` gemergt; das
+geschieht sinnvollerweise, sobald Upstream über die PR entschieden hat.
+
+### So wiederholen
+
+```
+git fetch upstream
+git log --oneline upstream/master..origin/install_pr      # die 17 PR-Commits
+git diff master origin/install_pr -- configure.ac m4 Makefile.am INSTALL doc src/chealpix.c
+                                                           # nur spread_bits() in chealpix.c
+sh autogen.sh && ./configure && make -j && make check
+```
